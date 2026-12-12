@@ -1,47 +1,185 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="referrer" content="no-referrer">
-<title>Boba Run · San Francisco</title>
-<style>
-body {margin:0;background:#132340;color:#fff8e1;display:grid;place-items:center;min-height:100vh;text-align:center;font:16px system-ui}
-main {padding:2rem} b {font:bold 13px monospace;letter-spacing:.25em;color:#76d8d1}
-h1 {font:900 clamp(32px,10vw,68px) monospace;margin:.25em;text-shadow:3px 4px #cf4834}
-p {color:#ffdb82} button{background:#f7ce6a;color:#132340;border:none;padding:12px 24px;font-weight:bold}
-</style>
-<main><b>SAN FRANCISCO</b><h1>BOBA RUN</h1><p role="status">请通过完整的邀请链接打开游戏。</p>
-<button hidden onclick="location.reload()">重新加载</button></main>
-<script type="module">
-async function start() {
-  const token = location.hash.slice(1);
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
-  const message = document.querySelector('p');
-  message.textContent = '正在加载旧金山街景…';
-  let data;
-  try {
-    const response = await fetch('./game.bin');
-    if (!response.ok) throw Error();
-    data = new Uint8Array(await response.arrayBuffer());
-  } catch {
-    message.textContent = '加载失败，请检查网络后重试。';
-    document.querySelector('button').hidden = false;
-    return;
-  }
-  let page;
-  try {
-    const bytes = Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='), c=>c.charCodeAt(0));
-    const key = await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
-    page = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
-  } catch {
-    message.textContent = '邀请链接无效，请确认链接是否完整。';
-    return;
-  }
-  document.open();
-  document.write(new TextDecoder().decode(page));
-  document.close();
-}
-start();
-</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Boba Run · San Francisco</title>
+  <style>
+    body {
+      margin: 0;
+      background: #132340;
+      color: #fff8e1;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      text-align: center;
+      font: 16px system-ui;
+    }
+    main {
+      padding: 2rem;
+    }
+    b {
+      font: bold 13px monospace;
+      letter-spacing: 0.25em;
+      color: #76d8d1;
+    }
+    h1 {
+      font: 900 clamp(32px, 10vw, 68px) monospace;
+      margin: 0.25em;
+      text-shadow: 3px 4px #cf4834;
+    }
+    p {
+      color: #ffdb82;
+    }
+    button {
+      background: #f7ce6a;
+      color: #132340;
+      border: none;
+      padding: 12px 24px;
+      font-weight: bold;
+    }
+    input {
+      padding: 11px;
+      font-size: 16px;
+      max-width: 55vw;
+      border: 2px solid #76d8d1;
+      margin: 5px;
+    }
+    button {
+      cursor: pointer;
+    }
+  </style>
+  <main>
+    <b>SAN FRANCISCO</b>
+    <h1>BOBA RUN</h1>
+    <p role="status">请通过完整的邀请链接打开游戏。</p>
+    <button hidden onclick="location.reload()">重新加载</button>
+    <form hidden autocomplete="off">
+      <input type="password" placeholder="粘贴完整邀请链接" aria-label="邀请链接" required />
+      <button>解锁</button>
+    </form>
+  </main>
+  <script type="module">
+    const embedded = '';
+    const local = location.protocol === 'file:';
+    const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    const shell = '<!doctype html>' + document.documentElement.outerHTML;
+    const message = document.querySelector('p');
+    const form = document.querySelector('form');
+    const assets =
+      '<link rel="manifest" href="./manifest.json"><link rel="apple-touch-icon" href="./apple-touch-icon.png">';
+    function savedKey(key) {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('boba-run-invite', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('device');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('device', key ? 'readwrite' : 'readonly');
+          const store = tx.objectStore('device');
+          const result = key ? store.put(key, 'unlock') : store.get('unlock');
+          tx.oncomplete = () => resolve(result.result);
+          tx.onabort = () => reject(tx.error);
+          db.close();
+        };
+      });
+    }
+    function decode(s) {
+      return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    }
+    function download(data) {
+      const a = document.createElement('a');
+      let binary = '';
+      for (let i = 0; i < data.length; i += 16384)
+        binary += String.fromCharCode(...data.subarray(i, i + 16384));
+      const html = shell
+        .replace("const embedded = '';", "const embedded = '" + btoa(binary) + "';")
+        .replace(/<link rel="(manifest|apple-touch-icon)"[^>]*>/g, '');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      a.download = 'Boba-Run.html';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    async function cacheGame() {
+      if (local) return '本地文件 · 可离线玩';
+      await navigator.serviceWorker.register('./sw.js');
+      await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(reject, 30000)),
+      ]);
+      const keys = await caches.keys();
+      for (const name of keys.filter((n) => n.startsWith('boba-run-invite-'))) {
+        const cache = await caches.open(name);
+        if ((await cache.match('./game.bin')) && (await cache.match('./')))
+          return '已就绪 · 可离线玩';
+      }
+      throw Error();
+    }
+    function promptInvite(text) {
+      message.textContent = text;
+      form.hidden = false;
+    }
+    async function start(token) {
+      let key;
+      if (!token && installed && !local) key = await savedKey().catch(() => null);
+      if (!key && !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+        promptInvite(
+          token ? '邀请链接无效，请确认链接是否完整。' : '请粘贴完整邀请链接，解锁游戏。',
+        );
+        return;
+      }
+      form.hidden = true;
+      message.textContent = '正在加载旧金山街景…';
+      let data;
+      try {
+        if (embedded) data = decode(embedded);
+        else {
+          const response = await fetch('./game.bin');
+          if (!response.ok) throw Error();
+          data = new Uint8Array(await response.arrayBuffer());
+        }
+      } catch {
+        message.textContent = '加载失败，请联网后重试。';
+        document.querySelector('button').hidden = false;
+        return;
+      }
+      let page;
+      try {
+        key ??= await crypto.subtle.importKey('raw', decode(token), 'AES-GCM', false, ['decrypt']);
+        page = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: data.subarray(0, 12) },
+          key,
+          data.subarray(12),
+        );
+      } catch {
+        promptInvite('邀请链接无效，请确认链接是否完整。');
+        return;
+      }
+      if (installed && !local && token) await savedKey(key).catch(() => {});
+      const ready = cacheGame().catch(() => '离线未就绪 · 请联网重试');
+      let html = new TextDecoder().decode(page);
+      if (!local) html = html.replace('</head>', assets + '</head>');
+      document.open();
+      document.write(html);
+      document.close();
+      window.bobaOffline = {
+        ready,
+        download: local ? null : () => download(data),
+        installed,
+        local,
+      };
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const input = form.querySelector('input');
+      const token = input.value.trim().split('#').pop();
+      input.value = '';
+      start(token);
+    };
+    start(location.hash.slice(1));
+  </script>
 </html>

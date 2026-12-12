@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Boba Run · San Francisco</title>
+<style>
+body {margin:0;background:#132340;color:#fff8e1;display:grid;place-items:center;min-height:100vh;text-align:center;font:16px system-ui}
+main {padding:2rem} b {font:bold 13px monospace;letter-spacing:.25em;color:#76d8d1}
+h1 {font:900 clamp(32px,10vw,68px) monospace;margin:.25em;text-shadow:3px 4px #cf4834}
+p {color:#ffdb82} button{background:#f7ce6a;color:#132340;border:none;padding:12px 24px;font-weight:bold}
+</style>
+<main><b>SAN FRANCISCO</b><h1>BOBA RUN</h1><p role="status">请通过完整的邀请链接打开游戏。</p>
+<button hidden onclick="location.reload()">重新加载</button></main>
+<script type="module">
+async function start() {
+  const token = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
+  const message = document.querySelector('p');
+  message.textContent = '正在加载旧金山街景…';
+  let data;
+  try {
+    const response = await fetch('./game.bin');
+    if (!response.ok) throw Error();
+    data = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    message.textContent = '加载失败，请检查网络后重试。';
+    document.querySelector('button').hidden = false;
+    return;
+  }
+  let page;
+  try {
+    const bytes = Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='), c=>c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+    page = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
+  } catch {
+    message.textContent = '邀请链接无效，请确认链接是否完整。';
+    return;
+  }
+  document.open();
+  document.write(new TextDecoder().decode(page));
+  document.close();
+}
+start();
+</script>
+</html>

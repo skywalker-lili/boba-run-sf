@@ -56,10 +56,10 @@
   <main>
     <b>SAN FRANCISCO</b>
     <h1>BOBA RUN</h1>
-    <p role="status">请通过完整的邀请链接打开游戏。</p>
+    <p role="status">请输入访问密钥</p>
     <button hidden onclick="location.reload()">重新加载</button>
     <form hidden autocomplete="off">
-      <input type="password" placeholder="粘贴完整邀请链接" aria-label="邀请链接" required />
+      <input type="password" placeholder="粘贴访问密钥" aria-label="访问密钥" required />
       <button>解锁</button>
     </form>
   </main>
@@ -128,7 +128,7 @@
       if (!token && installed && !local) key = await savedKey().catch(() => null);
       if (!key && !/^[A-Za-z0-9_-]{43}$/.test(token)) {
         promptInvite(
-          token ? '邀请链接无效，请确认链接是否完整。' : '请粘贴完整邀请链接，解锁游戏。',
+          token ? '访问密钥无效，请检查后重试。' : '请输入访问密钥',
         );
         return;
       }
@@ -156,7 +156,7 @@
           data.subarray(12),
         );
       } catch {
-        promptInvite('邀请链接无效，请确认链接是否完整。');
+        promptInvite('访问密钥无效，请检查后重试。');
         return;
       }
       if (installed && !local && token) await savedKey(key).catch(() => {});

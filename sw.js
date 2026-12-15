@@ -1,6 +1,6 @@
 // Replaced by pack.mjs for every new encrypted build.
 const prefix = 'boba-run-invite-';
-const current = prefix + '559e4c748733ed1e9c5cf557';
+const current = prefix + 'b16d5618ca73c259a5660f3a';
 const files = [
   './',
   './game.bin',
